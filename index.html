@@ -14,6 +14,11 @@
     a.button { display: block; box-sizing: border-box; padding: 14px 22px; border-radius: 12px; background: #38bdf8; color: #082f49; font-weight: 750; text-decoration: none; text-align: center; }
     a.button:hover { background: #7dd3fc; }
     a.button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+    .brand-logo { display: block; width: min(160px, 100%); height: auto; margin: 0 auto 20px; border-radius: 14px; }
+    .support { margin-top: 24px; padding-top: 16px; border-top: 1px solid #334155; }
+    .support p { margin: 0 0 8px; }
+    .support a { color: #fbbf24; }
+    .support a:focus-visible { outline: 3px solid white; outline-offset: 3px; }
     .downloads { display: grid; gap: 12px; margin: 24px 0; }
     .download-info { display: block; margin-top: 5px; font-size: .85rem; color: #94a3b8; text-align: center; }
     @media (max-width: 480px) { main { padding: 24px; } }
@@ -23,6 +28,7 @@
 <body>
   <main>
     <h1>AMIGAnRADIO</h1>
+    <canvas id="brand-logo" class="brand-logo" width="320" height="320" role="img" aria-label="Logo AMIGAnRADIO: podskakująca kula Boing Ball i wieża nadawcza"></canvas>
     <p>Pobierz aplikację radiową na Androida lub uruchom AMIGAnRADIO w przeglądarce (PWA).</p>
     <div class="downloads">
       <div>
@@ -36,6 +42,10 @@
     </div>
     <p><strong>Android:</strong> pobierz plik APK i otwórz go. Jeżeli system poprosi o zgodę na instalację spoza sklepu, zezwól tylko wtedy, gdy ufasz temu źródłu.</p>
     <p><strong>PWA:</strong> uruchom radio bezpośrednio w przeglądarce, bez pobierania pliku instalacyjnego. Możesz także dodać aplikację do ekranu głównego, jeśli przeglądarka obsługuje instalację PWA.</p>
+    <section class="support" aria-label="Wsparcie projektu">
+      <p>Jeśli podoba Ci się AMIGAnRADIO, możesz wesprzeć jego rozwój, stawiając wirtualną kawę.</p>
+      <a href="https://buycoffee.to/amigantomek">Postaw wirtualną kawę</a>
+    </section>
     <small>Oficjalna strona pobierania AMIGAnRADIO.</small>
   </main>
   <script>
@@ -63,6 +73,106 @@
       } catch {
         // Keep the direct APK link when the release list cannot be loaded.
       }
+    })();
+  </script>
+  <script>
+    // Web port of AnimatedLogo in the Android app's OptionsScreen.kt.
+    (() => {
+      const canvas = document.getElementById('brand-logo');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const start = performance.now();
+      const { PI, sin, cos, hypot } = Math;
+      const cx = 54, radius = 26, tz = -.2967, tx = .3491;
+      const cz = cos(tz), sz = sin(tz), cxt = cos(tx), sxt = sin(tx);
+      const tiles = [];
+      for (let b = 0; b < 8; b++) for (let l = 0; l < 16; l++) {
+        if ((b + l) % 2 !== 0) continue;
+        const lat = -PI / 2 + PI * b / 8;
+        const lng = 2 * PI * l / 16;
+        const d = PI / 8;
+        const tile = [];
+        for (let k = 0; k < 4; k++) tile.push([lat, lng + d * k / 4]);
+        for (let k = 0; k < 4; k++) tile.push([lat + d * k / 4, lng + d]);
+        for (let k = 0; k < 4; k++) tile.push([lat + d, lng + d * (1 - k / 4)]);
+        for (let k = 0; k < 4; k++) tile.push([lat + d * (1 - k / 4), lng]);
+        tiles.push(tile.map(([a, o]) => [cos(a), sin(a), cos(o), sin(o)]));
+      }
+      function paint(ms = 0) {
+        const phase = (ms % 1300) / 1300;
+        const up = 4 * phase * (1 - phase);
+        const cy = 60 - 9 * up;
+        const spin = 2 * PI * (ms % 2600) / 2600;
+        const cs = cos(spin), ss = sin(spin);
+        ctx.setTransform(canvas.width / 108, 0, 0, canvas.height / 108, 0, 0);
+        ctx.fillStyle = '#2B1F52';
+        ctx.fillRect(0, 0, 108, 108);
+        ctx.strokeStyle = '#6A45A8';
+        ctx.lineWidth = .7;
+        ctx.beginPath();
+        for (let g = 0; g <= 108; g += 9) {
+          ctx.moveTo(g, 0); ctx.lineTo(g, 108);
+          ctx.moveTo(0, g); ctx.lineTo(108, g);
+        }
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(0,0,0,.53)';
+        ctx.beginPath();
+        ctx.ellipse(57, 87.5, radius * (1 - .25 * up), 3.5, 0, 0, 2 * PI);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, 2 * PI);
+        ctx.fill();
+        ctx.fillStyle = '#E5252A';
+        for (const tile of tiles) {
+          ctx.beginPath();
+          let front = false;
+          tile.forEach(([cl, sl, co, so], i) => {
+            const x0 = cl * (co * cs - so * ss), z0 = cl * (so * cs + co * ss);
+            let x = x0 * cz - sl * sz;
+            const y1 = x0 * sz + sl * cz;
+            let y = -(y1 * cxt - z0 * sxt);
+            if (y1 * sxt + z0 * cxt > 0) front = true;
+            else { const length = hypot(x, y) || 1; x /= length; y /= length; }
+            ctx[i === 0 ? 'moveTo' : 'lineTo'](cx + x * radius, cy + y * radius);
+          });
+          ctx.closePath();
+          if (front) ctx.fill();
+        }
+        const ink = '#1B1240', gold = '#FFA31A';
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(44, 80); ctx.lineTo(54, 30); ctx.lineTo(64, 80);
+        ctx.moveTo(47.5, 64); ctx.lineTo(60.5, 64);
+        ctx.strokeStyle = ink; ctx.lineWidth = 9; ctx.stroke();
+        ctx.strokeStyle = gold; ctx.lineWidth = 4.6; ctx.stroke();
+        const wave = 3 * (ms % 1800) / 1800;
+        [6, 10.5, 15].forEach((r, i) => {
+          ctx.globalAlpha = Math.max(0, 1 - ((wave - i + 3) % 3)) * .75 + .25;
+          for (const from of [-38, 142]) {
+            ctx.beginPath();
+            ctx.arc(54, 30, r, from * PI / 180, (from + 76) * PI / 180);
+            ctx.strokeStyle = ink; ctx.lineWidth = 4.6; ctx.stroke();
+            ctx.strokeStyle = gold; ctx.lineWidth = 2.2; ctx.stroke();
+          }
+        });
+        ctx.globalAlpha = 1;
+      }
+      let frame = 0;
+      function tick(now) {
+        paint(Math.max(0, now - start));
+        frame = requestAnimationFrame(tick);
+      }
+      function updateMotion() {
+        cancelAnimationFrame(frame);
+        if (motion.matches) paint();
+        else frame = requestAnimationFrame(tick);
+      }
+      motion.addEventListener('change', updateMotion);
+      paint();
+      updateMotion();
     })();
   </script>
 </body>
